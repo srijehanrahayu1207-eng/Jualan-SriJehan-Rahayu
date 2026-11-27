@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POS & Inventory</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:#f1f5f9;color:#1e293b;padding:24px}
+.container{max-width:1200px;margin:auto}
+h1{margin-bottom:8px}.subtitle{color:#64748b;margin-bottom:20px}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+button{border:0;border-radius:6px;padding:10px 14px;color:white;font-weight:bold;cursor:pointer}
+button:hover{opacity:.85}.btn-primary{background:#2563eb}.btn-green{background:#16a34a}.btn-red{background:#dc2626}.btn-orange{background:#f59e0b}.btn-gray{background:#64748b}
+.panel{background:white;padding:20px;border-radius:10px;box-shadow:0 2px 8px #0001;margin-bottom:20px}
+.dashboard{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-bottom:20px}
+.card{background:white;padding:20px;border-radius:10px;box-shadow:0 2px 8px #0001}
+.card h3{font-size:14px;color:#64748b;margin-bottom:10px}.card p{font-size:24px;font-weight:bold;color:#2563eb}
+.form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.form-group{margin-bottom:14px}label{display:block;font-weight:bold;margin-bottom:6px}
+input,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:6px}
+.table-wrapper{overflow-x:auto;margin-top:14px}
+table{width:100%;border-collapse:collapse;min-width:600px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #e2e8f0}
+th{background:#eff6ff;color:#1e40af}
+.actions{display:flex;gap:6px;flex-wrap:wrap}.hidden{display:none!important}
+.cart-total{font-size:22px;font-weight:bold;text-align:right;margin:18px 0}
+#receipt{border:1px dashed #94a3b8;padding:18px;margin-top:15px;background:#f8fafc}
+@media(max-width:700px){body{padding:12px}.dashboard,.form-grid{grid-template-columns:1fr}.panel{padding:14px}}
+@media print{body *{visibility:hidden}#receipt,#receipt *{visibility:visible}#receipt{position:absolute;left:0;top:0;width:100%;border:0;background:white}}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🛒 POS & Inventory</h1><p class="subtitle">Sistem persediaan barang dan transaksi penjualan sederhana</p>
+<nav>
+<button class="btn-primary" onclick="showPage('kasir')">Kasir / Transaksi</button>
+<button class="btn-gray" onclick="showPage('inventory')">Kelola Inventory</button>
+<button class="btn-gray" onclick="showPage('history')">Riwayat Transaksi</button>
+</nav>
+
+<section id="kasirPage">
+<div class="dashboard">
+<div class="card"><h3>Total Jenis Barang</h3><p id="totalBarang">0</p></div>
+<div class="card"><h3>Total Stok</h3><p id="totalStok">0</p></div>
+<div class="card"><h3>Nilai Inventory</h3><p id="totalHarga">Rp0</p></div>
+</div>
+<div class="panel">
+<h2>Tambah ke Keranjang</h2>
+<div class="form-grid">
+<div class="form-group"><label>Barang</label><select id="pilihBarang"></select></div>
+<div class="form-group"><label>Jumlah</label><input type="number" id="jumlahBeli" min="1" value="1"></div>
+<div class="form-group" style="align-self:end"><button class="btn-primary" onclick="tambahKeranjang()">+ Tambahkan</button></div>
+</div>
+<h3>Keranjang Belanja</h3><div class="table-wrapper"><table>
+<thead><tr><th>Barang</th><th>Harga</th><th>Jumlah</th><th>Subtotal</th><th>Aksi</th></tr></thead><tbody id="tabelKeranjang"></tbody>
+</table></div>
+<div class="cart-total">Total: <span id="totalBelanja">Rp0</span></div>
+<div class="form-grid">
+<div class="form-group"><label>Uang Pembayaran (Rp)</label><input type="number" id="uangBayar" min="0" placeholder="Masukkan uang pembayaran" oninput="updateKembalian()"></div>
+<div class="form-group"><label>Kembalian</label><input id="kembalian" readonly value="Rp0"></div>
+<div class="form-group" style="align-self:end"><button class="btn-green" onclick="checkout()">Bayar & Selesaikan</button></div>
+</div>
+<div id="receipt" class="hidden"></div>
+</div>
+</section>
+
+<section id="inventoryPage" class="hidden">
+<div class="panel">
+<h2 id="formTitle">Tambah Barang</h2>
+<form id="inventoryForm">
+<div class="form-grid">
+<div class="form-group"><label>Nama Barang</label><input id="nama" required placeholder="Nama barang"></div>
+<div class="form-group"><label>Harga Satuan (Rp)</label><input type="number" id="harga" min="0" step="1" required></div>
+<div class="form-group"><label>Jumlah Stok</label><input type="number" id="stok" min="0" step="1" required></div>
+</div>
+<button class="btn-primary" id="submitButton" type="submit">+ Tambah Barang</button>
+<button class="btn-gray hidden" type="button" id="cancelButton" onclick="batalEdit()">Batal</button>
+</form>
+<hr style="margin:20px 0">
+<h2>Daftar Inventory</h2><input style="margin-top:12px" id="search" placeholder="Cari nama barang..." oninput="tampilkanData(this.value)">
+<div class="table-wrapper"><table><thead><tr><th>No</th><th>Nama</th><th>Harga</th><th>Stok</th><th>Nilai Stok</th><th>Aksi</th></tr></thead><tbody id="tabelBarang"></tbody></table></div>
+</div>
+</section>
+
+<section id="historyPage" class="hidden">
+<div class="panel"><h2>Riwayat Transaksi</h2><div class="table-wrapper"><table><thead><tr><th>No</th><th>Tanggal</th><th>Item</th><th>Total</th><th>Bayar</th><th>Kembalian</th></tr></thead><tbody id="tabelRiwayat"></tbody></table></div></div>
+</section>
+</div>
+<script>
+let inventory=JSON.parse(localStorage.getItem("inventory"))||[
+{id:1,nama:"Indomie Goreng",harga:3500,stok:20},
+{id:2,nama:"Galon Le Mineral",harga:21000,stok:10},
+{id:3,nama:"Gas LPG 3Kg",harga:23000,stok:15}
+];
+let transactions=JSON.parse(localStorage.getItem("transactions"))||[];
+let cart=[],editId=null;
+const form=document.getElementById("inventoryForm"),nama=document.getElementById("nama"),harga=document.getElementById("harga"),stok=document.getElementById("stok");
+function rupiah(n){return new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n||0)}
+function escapeHTML(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function saveInventory(){localStorage.setItem("inventory",JSON.stringify(inventory))}
+function saveTransactions(){localStorage.setItem("transactions",JSON.stringify(transactions))}
+function updateDashboard(){
+ document.getElementById("totalBarang").textContent=inventory.length;
+ document.getElementById("totalStok").textContent=inventory.reduce((a,b)=>a+b.stok,0);
+ document.getElementById("totalHarga").textContent=rupiah(inventory.reduce((a,b)=>a+b.harga*b.stok,0));
+}
+function tampilkanData(keyword=""){
+ let tb=document.getElementById("tabelBarang");tb.innerHTML="";
+ let filtered=inventory.filter(x=>x.nama.toLowerCase().includes(keyword.toLowerCase()));
+ if(!filtered.length){tb.innerHTML='<tr><td colspan="6">Barang tidak ditemukan.</td></tr>';return}
+ filtered.forEach((item,i)=>tb.innerHTML+=`<tr><td>${i+1}</td><td>${escapeHTML(item.nama)}</td><td>${rupiah(item.harga)}</td><td>${item.stok}</td><td>${rupiah(item.harga*item.stok)}</td><td><div class="actions"><button class="btn-orange" onclick="editBarang(${item.id})">Edit</button><button class="btn-red" onclick="hapusBarang(${item.id})">Hapus</button></div></td></tr>`);
+ updateDashboard();renderPilihanBarang();
+}
+form.addEventListener("submit",e=>{
+ e.preventDefault();let n=nama.value.trim(),h=Number(harga.value),s=Number(stok.value);
+ if(!n||!Number.isSafeInteger(h)||!Number.isSafeInteger(s)||h<0||s<0){alert("Data tidak valid");return}
+ if(editId!==null){let ix=inventory.findIndex(x=>x.id===editId);if(ix>=0)inventory[ix]={...inventory[ix],nama:n,harga:h,stok:s};}
+ else inventory.push({id:Date.now(),nama:n,harga:h,stok:s});
+ saveInventory();form.reset();batalEdit();tampilkanData();renderPilihanBarang();
+});
+function editBarang(id){let x=inventory.find(x=>x.id===id);if(!x)return;editId=id;nama.value=x.nama;harga.value=x.harga;stok.value=x.stok;document.getElementById("formTitle").textContent="Edit Data Barang";document.getElementById("submitButton").textContent="Simpan Perubahan";document.getElementById("cancelButton").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"})}
+function hapusBarang(id){if(!confirm("Hapus barang ini?"))return;inventory=inventory.filter(x=>x.id!==id);saveInventory();tampilkanData();renderPilihanBarang()}
+function batalEdit(){editId=null;form.reset();document.getElementById("formTitle").textContent="Tambah Barang";document.getElementById("submitButton").textContent="+ Tambah Barang";document.getElementById("cancelButton").classList.add("hidden")}
+function showPage(page){["kasir","inventory","history"].forEach(p=>document.getElementById(p+"Page").classList.toggle("hidden",p!==page));if(page==="history")renderHistory();if(page==="inventory")tampilkanData()}
+function renderPilihanBarang(){let sel=document.getElementById("pilihBarang");sel.innerHTML="";inventory.forEach(x=>{let opt=document.createElement("option");opt.value=x.id;opt.textContent=`${x.nama} — ${rupiah(x.harga)} (stok: ${x.stok})`;opt.disabled=x.stok<=0;sel.appendChild(opt)});if(!inventory.length)sel.innerHTML='<option value="">Belum ada barang</option>'}
+function tambahKeranjang(){
+ let id=Number(document.getElementById("pilihBarang").value),qty=Number(document.getElementById("jumlahBeli").value),item=inventory.find(x=>x.id===id);
+ if(!item||!Number.isSafeInteger(qty)||qty<=0){alert("Pilih barang dan jumlah yang valid.");return}
+ let existing=cart.find(x=>x.id===id),current=existing?existing.qty:0;
+ if(qty+current>item.stok){alert("Jumlah melebihi stok tersedia.");return}
+ if(existing)existing.qty+=qty;else cart.push({id:item.id,nama:item.nama,harga:item.harga,qty});
+ document.getElementById("jumlahBeli").value=1;renderCart();
+}
+function removeCart(id){cart=cart.filter(x=>x.id!==id);renderCart()}
+function renderCart(){
+ let tb=document.getElementById("tabelKeranjang");tb.innerHTML="";
+ if(!cart.length)tb.innerHTML='<tr><td colspan="5" style="text-align:center">Keranjang kosong</td></tr>';
+ cart.forEach(x=>tb.innerHTML+=`<tr><td>${escapeHTML(x.nama)}</td><td>${rupiah(x.harga)}</td><td>${x.qty}</td><td>${rupiah(x.harga*x.qty)}</td><td><button class="btn-red" onclick="removeCart(${x.id})">Hapus</button></td></tr>`);
+ document.getElementById("totalBelanja").textContent=rupiah(cart.reduce((a,x)=>a+x.harga*x.qty,0));updateKembalian();
+}
+function updateKembalian(){let total=cart.reduce((a,x)=>a+x.harga*x.qty,0),pay=Number(document.getElementById("uangBayar").value||0);document.getElementById("kembalian").value=rupiah(Math.max(0,pay-total))}
+function checkout(){
+ if(!cart.length){alert("Keranjang masih kosong.");return}
+ let total=cart.reduce((a,x)=>a+x.harga*x.qty,0),pay=Number(document.getElementById("uangBayar").value);
+ if(!Number.isSafeInteger(pay)||pay<total){alert("Uang pembayaran kurang atau tidak valid.");return}
+ for(let c of cart){let item=inventory.find(x=>x.id===c.id);if(!item||item.stok<c.qty){alert("Stok tidak mencukupi untuk "+c.nama);return}}
+ cart.forEach(c=>{inventory.find(x=>x.id===c.id).stok-=c.qty});
+ let trx={id:Date.now(),tanggal:new Date().toLocaleString("id-ID"),items:cart.map(x=>({...x})),total,pay,kembali:pay-total};
+ transactions.unshift(trx);saveInventory();saveTransactions();tampilkanData();renderPilihanBarang();
+ showReceipt(trx);cart=[];renderCart();document.getElementById("uangBayar").value="";document.getElementById("kembalian").value="Rp0";
+}
+function showReceipt(t){
+ let box=document.getElementById("receipt");box.classList.remove("hidden");
+ let rows=t.items.map(x=>`<tr><td>${escapeHTML(x.nama)}</td><td>${x.qty}</td><td>${rupiah(x.harga*x.qty)}</td></tr>`).join("");
+ box.innerHTML=`<h2 style="text-align:center">STRUK BELANJA</h2><p style="text-align:center">POS & Inventory</p><p>${t.tanggal}</p><hr style="margin:10px 0"><table style="min-width:0"><thead><tr><th>Barang</th><th>Qty</th><th>Subtotal</th></tr></thead><tbody>${rows}</tbody></table><hr style="margin:10px 0"><p><b>Total: ${rupiah(t.total)}</b></p><p>Bayar: ${rupiah(t.pay)}</p><p>Kembalian: ${rupiah(t.kembali)}</p><p style="text-align:center;margin-top:12px">Terima kasih telah berbelanja!</p><button class="btn-primary" onclick="window.print()" style="margin-top:12px">Cetak Struk</button>`;
+}
+function renderHistory(){let tb=document.getElementById("tabelRiwayat");tb.innerHTML="";if(!transactions.length){tb.innerHTML='<tr><td colspan="6">Belum ada transaksi.</td></tr>';return}transactions.forEach((t,i)=>tb.innerHTML+=`<tr><td>${i+1}</td><td>${t.tanggal}</td><td>${t.items.map(x=>escapeHTML(x.nama)+" ("+x.qty+")").join(", ")}</td><td>${rupiah(t.total)}</td><td>${rupiah(t.pay)}</td><td>${rupiah(t.kembali)}</td></tr>`)}
+renderPilihanBarang();tampilkanData();renderCart();
+</script>
+</body>
+</html>
